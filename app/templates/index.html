@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detecteur de genre</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <main class="app-shell">
+        <section class="hero">
+            <div class="hero-copy">
+                <h1>Detecteur de genre</h1>
+                <p>Déposez une photo claire pour obtenir une lecture rapide du visage détecté.</p>
+            </div>
+        </section>
+
+        <section class="workspace">
+            <form id="upload-form" class="upload-card">
+                <label class="drop-zone" for="image-input">
+                    <input type="file" id="image-input" name="image" accept="image/*" required>
+                    <span class="upload-icon" aria-hidden="true">+</span>
+                    <span class="upload-title">Sélectionner une image</span>
+                    <span id="file-name" class="upload-subtitle">JPG, PNG ou JPEG jusqu'à 16 MB</span>
+                </label>
+
+                <button id="submit-button" type="submit">Analyser l'image</button>
+            </form>
+
+            <aside class="result-card">
+                <div id="empty-state" class="empty-state">
+                    <span class="empty-mark" aria-hidden="true"></span>
+                    <p>Le résultat apparaîtra ici après l'analyse.</p>
+                </div>
+
+                <div id="loading" class="loading hidden">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Analyse en cours...</span>
+                </div>
+
+                <div id="result-container" class="result hidden">
+                    <div class="result-header">
+                        <span>Résultat</span>
+                        <strong id="prediction-result"></strong>
+                    </div>
+                    <div class="result-details">
+                        <div>
+                            <span>Confiance</span>
+                            <strong id="confidence-result">--</strong>
+                        </div>
+                        <div>
+                            <span>Visage</span>
+                            <strong id="face-result">--</strong>
+                        </div>
+                    </div>
+                    <img id="preview-image" src="#" alt="Aperçu de l'image analysée">
+                </div>
+            </aside>
+        </section>
+    </main>
+
+    <script>
+        const form = document.getElementById('upload-form');
+        const loading = document.getElementById('loading');
+        const resultContainer = document.getElementById('result-container');
+        const predictionResult = document.getElementById('prediction-result');
+        const previewImage = document.getElementById('preview-image');
+        const confidenceResult = document.getElementById('confidence-result');
+        const faceResult = document.getElementById('face-result');
+        const imageInput = document.getElementById('image-input');
+        const fileName = document.getElementById('file-name');
+        const emptyState = document.getElementById('empty-state');
+        const submitButton = document.getElementById('submit-button');
+
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files[0];
+            fileName.innerText = file ? file.name : "JPG, PNG ou JPEG jusqu'à 16 MB";
+        });
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+
+            const file = imageInput.files[0];
+            if (!file) {
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            loading.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            submitButton.disabled = true;
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.prediction) {
+                    predictionResult.innerText = data.prediction;
+                    confidenceResult.innerText = `${data.confidence}%`;
+                    faceResult.innerText = data.face_detected ? "Détecté" : "Non détecté";
+                    previewImage.src = URL.createObjectURL(file);
+                    resultContainer.classList.remove('hidden');
+                } else {
+                    alert(data.error || "Une erreur est survenue");
+                    emptyState.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error(error);
+                alert("Erreur lors de la communication avec le serveur");
+                emptyState.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+                submitButton.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>
